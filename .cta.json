@@ -1,0 +1,21 @@
+{
+  "projectName": "chatui",
+  "mode": "file-router",
+  "typescript": true,
+  "tailwind": true,
+  "packageManager": "bun",
+  "addOnOptions": {},
+  "git": true,
+  "version": 1,
+  "framework": "react-cra",
+  "chosenAddOns": [
+    "cloudflare",
+    "start",
+    "tRPC",
+    "compiler",
+    "tanstack-query",
+    "shadcn",
+    "tanchat",
+    "store"
+  ]
+}

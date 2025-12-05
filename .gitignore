@@ -1,0 +1,21 @@
+node_modules
+.DS_Store
+dist
+dist-ssr
+*.local
+count.txt
+.env
+.env.*
+.nitro
+.tanstack
+.wrangler
+.output
+.vinxi
+todos.json
+
+# Session exports
+session-*.json
+
+# Lock files (optional - uncomment if you want to track them)
+# bun.lock
+# package-lock.json

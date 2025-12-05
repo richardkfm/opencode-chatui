@@ -1,0 +1,194 @@
+# OpenCode ChatUI
+
+A modern, open-source web interface for [OpenCode](https://opencode.ai) - the open-source AI coding assistant. Built with TanStack Start and React.
+
+![License](https://img.shields.io/badge/license-MIT-blue.svg)
+
+## Overview
+
+OpenCode ChatUI provides a beautiful, feature-rich web interface to interact with your locally running OpenCode server. It offers rich rendering of AI responses including tool calls, file diffs, search results, and more.
+
+## Features
+
+### Core Features
+- **Multi-model Support** - Select from any model configured in your OpenCode server
+- **Session Management** - Create, switch, and delete chat sessions
+- **Real-time Updates** - Server-Sent Events (SSE) for live response streaming
+- **Model Persistence** - Selected model is remembered across page refreshes
+
+### Rich Tool Call Rendering
+Toggle visibility of tool calls to see exactly what the AI is doing:
+
+| Tool | Visualization |
+|------|--------------|
+| **Edit** | GitHub-style unified diff with additions/deletions highlighting |
+| **Write** | New file content with line numbers and green highlighting |
+| **Read** | File content viewer with line numbers |
+| **Grep/Search** | Results grouped by file with pattern highlighting |
+| **TodoWrite** | Task list with progress bar and status badges |
+| **Bash** | Command input/output display |
+
+### UI Features
+- Expandable tool call views with "More/Less" toggle
+- Full-screen modal for detailed viewing
+- Copy content buttons
+- Token usage and cost tracking
+- Export session as JSON
+
+## Prerequisites
+
+- [Node.js](https://nodejs.org/) 18+ or [Bun](https://bun.sh/)
+- [OpenCode Server](https://opencode.ai/docs/server/) running locally (default: `http://localhost:4096`)
+
+## Getting Started
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/redentordev/opencode-chatui.git
+cd opencode-chatui
+```
+
+### 2. Install dependencies
+
+```bash
+# Using npm
+npm install
+
+# Using bun
+bun install
+```
+
+### 3. Start OpenCode Server
+
+Make sure you have OpenCode server running. See [OpenCode Server Documentation](https://opencode.ai/docs/server/) for setup instructions.
+
+```bash
+# Default runs on port 4096
+opencode server
+```
+
+### 4. Start the development server
+
+```bash
+# Using npm
+npm run dev
+
+# Using bun
+bun run dev
+```
+
+The app will be available at `http://localhost:3000`
+
+## Configuration
+
+### Environment Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `OPENCODE_URL` | `http://localhost:4096` | OpenCode server URL |
+
+Create a `.env` file in the project root:
+
+```env
+OPENCODE_URL=http://localhost:4096
+```
+
+## Tech Stack
+
+- **Framework**: [TanStack Start](https://tanstack.com/start) (React meta-framework)
+- **Routing**: [TanStack Router](https://tanstack.com/router)
+- **Data Fetching**: [TanStack Query](https://tanstack.com/query) + [tRPC](https://trpc.io/)
+- **Styling**: [Tailwind CSS](https://tailwindcss.com/) v4
+- **Icons**: [Lucide React](https://lucide.dev/)
+- **Markdown**: [Streamdown](https://github.com/anthropics/streamdown)
+- **Diff**: [diff](https://github.com/kpdecker/jsdiff)
+
+## Project Structure
+
+```
+src/
+├── components/
+│   ├── chat/                  # Chat-specific components
+│   │   ├── ModelSelector.tsx  # Model dropdown with search
+│   │   ├── SessionList.tsx    # Sidebar session tree
+│   │   ├── MessageDisplay.tsx # Message rendering
+│   │   ├── ConnectionStatus.tsx
+│   │   ├── ChatLayouts.tsx
+│   │   └── ShareUrlModal.tsx
+│   ├── DiffViewer.tsx         # GitHub-style diff viewer
+│   ├── FileViewer.tsx         # Read/Write file content viewer
+│   ├── GrepResults.tsx        # Search results viewer
+│   ├── PermissionModal.tsx    # Tool permission approval
+│   ├── SessionTodoPanel.tsx   # Task list side panel
+│   ├── StatusBar.tsx          # Bottom status bar
+│   └── ToolCall.tsx           # Tool call wrapper component
+├── hooks/
+│   └── useOpencode.ts         # Main OpenCode hook with SSE
+├── integrations/
+│   └── trpc/                  # tRPC setup and router
+├── lib/
+│   └── opencode.server.ts     # Server-side OpenCode client
+├── routes/
+│   ├── __root.tsx             # Root layout
+│   ├── index.tsx              # Main chat page
+│   ├── settings.tsx           # Settings & provider auth
+│   └── index.css              # Chat styles
+└── types/
+    └── opencode.ts            # TypeScript types
+```
+
+## Building for Production
+
+```bash
+# Build the application
+npm run build
+
+# Preview the production build
+npm run serve
+```
+
+## Deployment
+
+### Cloudflare Workers
+
+This project includes Cloudflare Workers configuration:
+
+```bash
+npm run deploy
+```
+
+See `wrangler.jsonc` for configuration.
+
+## Contributing
+
+Contributions are welcome! Please feel free to submit a Pull Request.
+
+1. Fork the repository
+2. Create your feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add some amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
+
+## License
+
+This project is open source and available under the [MIT License](LICENSE).
+
+## Acknowledgments
+
+- [OpenCode](https://opencode.ai) - The open-source AI coding assistant
+- [TanStack](https://tanstack.com) - For the amazing React tools
+- [Anthropic](https://anthropic.com) - For Claude and the Streamdown library
+
+## Links
+
+- [OpenCode Documentation](https://opencode.ai/docs/)
+- [OpenCode Server](https://opencode.ai/docs/server/)
+- [OpenCode SDK](https://opencode.ai/docs/sdk/)
+- [TanStack Start](https://tanstack.com/start)
+
+---
+
+<p align="center">
+  vibe coded with ❤️ by <a href="https://github.com/redentordev">@redentordev</a>
+</p>
