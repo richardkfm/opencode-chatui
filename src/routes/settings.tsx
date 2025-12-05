@@ -1,7 +1,11 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useTRPC } from '@/integrations/trpc/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  getStoredOpencodeUrl,
+  setStoredOpencodeUrl,
+} from '@/integrations/tanstack-query/root-provider'
 import {
   ArrowLeft,
   Check,
@@ -18,6 +22,9 @@ import {
   GitBranch,
   Copy,
   ClipboardPaste,
+  Link2,
+  RotateCcw,
+  Zap,
 } from 'lucide-react'
 
 interface OAuthPendingState {
@@ -32,6 +39,8 @@ function SettingsPage() {
   const queryClient = useQueryClient()
 
   // Queries
+  const opencodeUrlQuery = useQuery(trpc.opencode.getOpencodeUrl.queryOptions())
+  const configQuery = useQuery(trpc.opencode.getConfig.queryOptions())
   const providersQuery = useQuery(trpc.opencode.getProviders.queryOptions())
   const authMethodsQuery = useQuery(trpc.opencode.getProviderAuth.queryOptions())
   const vcsQuery = useQuery(trpc.opencode.getVcsInfo.queryOptions())
@@ -48,6 +57,69 @@ function SettingsPage() {
   const [oauthStatus, setOauthStatus] = useState<Record<string, 'pending' | 'success' | 'error'>>({})
   const [oauthPending, setOauthPending] = useState<OAuthPendingState | null>(null)
   const [oauthCode, setOauthCode] = useState('')
+
+  // OpenCode URL state
+  const [urlInput, setUrlInput] = useState('')
+  const [urlStatus, setUrlStatus] = useState<'idle' | 'testing' | 'success' | 'error'>('idle')
+  const [urlError, setUrlError] = useState<string | null>(null)
+
+  // Initialize URL input from localStorage on mount
+  useEffect(() => {
+    const storedUrl = getStoredOpencodeUrl()
+    if (storedUrl) {
+      setUrlInput(storedUrl)
+    } else if (opencodeUrlQuery.data?.url) {
+      setUrlInput(opencodeUrlQuery.data.url)
+    }
+  }, [opencodeUrlQuery.data?.url])
+
+  const handleTestConnection = async () => {
+    if (!urlInput.trim()) return
+
+    setUrlStatus('testing')
+    setUrlError(null)
+
+    try {
+      // Test the connection by fetching config from the URL
+      const response = await fetch(`${urlInput.trim()}/config`, {
+        method: 'GET',
+        headers: { 'Accept': 'application/json' },
+      })
+
+      if (response.ok) {
+        setUrlStatus('success')
+        setTimeout(() => setUrlStatus('idle'), 3000)
+      } else {
+        setUrlStatus('error')
+        setUrlError(`Server returned ${response.status}`)
+      }
+    } catch (error: any) {
+      setUrlStatus('error')
+      setUrlError(error?.message || 'Failed to connect')
+    }
+  }
+
+  const handleSaveUrl = () => {
+    const trimmedUrl = urlInput.trim()
+    if (trimmedUrl) {
+      setStoredOpencodeUrl(trimmedUrl)
+      // Invalidate all queries to refetch with new URL
+      queryClient.invalidateQueries()
+      setUrlStatus('success')
+      setTimeout(() => setUrlStatus('idle'), 2000)
+    }
+  }
+
+  const handleResetUrl = () => {
+    setStoredOpencodeUrl(null)
+    setUrlInput(opencodeUrlQuery.data?.url || 'http://localhost:4096')
+    // Invalidate all queries to refetch with default URL
+    queryClient.invalidateQueries()
+    setUrlStatus('idle')
+    setUrlError(null)
+  }
+
+  const isCustomUrl = getStoredOpencodeUrl() !== null
 
   const providers = providersQuery.data?.all || []
   const connectedProviders = providersQuery.data?.connected || []
@@ -211,6 +283,96 @@ function SettingsPage() {
       </div>
 
       <div className="max-w-4xl mx-auto px-4 py-6 space-y-8">
+        {/* Server Connection */}
+        <section>
+          <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+            <Link2 className="w-5 h-5 text-orange-400" />
+            Server Connection
+          </h2>
+          <div className="bg-gray-800 rounded-lg p-4 space-y-4">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                {configQuery.data?.connected ? (
+                  <Wifi className="w-4 h-4 text-green-400" />
+                ) : (
+                  <WifiOff className="w-4 h-4 text-red-400" />
+                )}
+                <span className="text-sm text-gray-400">
+                  {configQuery.data?.connected ? 'Connected' : 'Disconnected'}
+                </span>
+              </div>
+              {isCustomUrl && (
+                <span className="text-xs px-2 py-0.5 bg-orange-500/20 text-orange-400 rounded">
+                  Custom URL
+                </span>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-sm text-gray-400">OpenCode Server URL</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="url"
+                  placeholder="http://localhost:4096"
+                  value={urlInput}
+                  onChange={(e) => {
+                    setUrlInput(e.target.value)
+                    setUrlStatus('idle')
+                    setUrlError(null)
+                  }}
+                  className="flex-1 px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-orange-500/50"
+                />
+                <button
+                  onClick={handleTestConnection}
+                  disabled={!urlInput.trim() || urlStatus === 'testing'}
+                  className="px-3 py-2 bg-gray-700 hover:bg-gray-600 disabled:bg-gray-700 disabled:opacity-50 rounded-lg text-sm transition-colors flex items-center gap-2"
+                  title="Test Connection"
+                >
+                  {urlStatus === 'testing' ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : urlStatus === 'success' ? (
+                    <Check className="w-4 h-4 text-green-400" />
+                  ) : urlStatus === 'error' ? (
+                    <X className="w-4 h-4 text-red-400" />
+                  ) : (
+                    <Zap className="w-4 h-4" />
+                  )}
+                  Test
+                </button>
+              </div>
+              {urlError && (
+                <p className="text-xs text-red-400">{urlError}</p>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 pt-2">
+              <button
+                onClick={handleSaveUrl}
+                disabled={!urlInput.trim()}
+                className="px-4 py-2 bg-orange-600 hover:bg-orange-700 disabled:bg-gray-600 rounded-lg text-sm transition-colors flex items-center gap-2"
+              >
+                <Check className="w-4 h-4" />
+                Save & Connect
+              </button>
+              {isCustomUrl && (
+                <button
+                  onClick={handleResetUrl}
+                  className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm transition-colors flex items-center gap-2"
+                  title="Reset to default URL"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  Reset to Default
+                </button>
+              )}
+            </div>
+
+            <p className="text-xs text-gray-500 pt-2">
+              Default: <code className="px-1 py-0.5 bg-gray-700 rounded">http://localhost:4096</code>
+              {' '} — Changes take effect immediately after saving.
+            </p>
+          </div>
+        </section>
+
         {/* Project Info */}
         {(pathQuery.data || vcsQuery.data) && (
           <section>

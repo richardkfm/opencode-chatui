@@ -88,13 +88,24 @@ The app will be available at `http://localhost:3000`
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `OPENCODE_URL` | `http://localhost:4096` | OpenCode server URL |
+| `OPENCODE_URL` | `http://localhost:4096` | Default OpenCode server URL (server-side) |
 
 Create a `.env` file in the project root:
 
 ```env
 OPENCODE_URL=http://localhost:4096
 ```
+
+### Runtime Configuration
+
+You can also change the OpenCode server URL at runtime through the **Settings** page:
+
+1. Click the Settings icon in the header
+2. In the "Server Connection" section, enter your OpenCode server URL
+3. Click "Test" to verify the connection
+4. Click "Save & Connect" to apply
+
+The runtime URL is stored in localStorage and takes precedence over the environment variable.
 
 ## Tech Stack
 
@@ -103,7 +114,7 @@ OPENCODE_URL=http://localhost:4096
 - **Data Fetching**: [TanStack Query](https://tanstack.com/query) + [tRPC](https://trpc.io/)
 - **Styling**: [Tailwind CSS](https://tailwindcss.com/) v4
 - **Icons**: [Lucide React](https://lucide.dev/)
-- **Markdown**: [Streamdown](https://github.com/anthropics/streamdown)
+- **Markdown**: [Streamdown](https://github.com/vercel/streamdown)
 - **Diff**: [diff](https://github.com/kpdecker/jsdiff)
 
 ## Project Structure
@@ -112,30 +123,37 @@ OPENCODE_URL=http://localhost:4096
 src/
 ├── components/
 │   ├── chat/                  # Chat-specific components
+│   │   ├── ChatLayouts.tsx    # Main chat layout components
+│   │   ├── ConnectionStatus.tsx # SSE connection indicator
+│   │   ├── MessageDisplay.tsx # Message rendering with markdown
 │   │   ├── ModelSelector.tsx  # Model dropdown with search
 │   │   ├── SessionList.tsx    # Sidebar session tree
-│   │   ├── MessageDisplay.tsx # Message rendering
-│   │   ├── ConnectionStatus.tsx
-│   │   ├── ChatLayouts.tsx
-│   │   └── ShareUrlModal.tsx
+│   │   └── ShareUrlModal.tsx  # Session sharing modal
 │   ├── DiffViewer.tsx         # GitHub-style diff viewer
+│   ├── DirectoryTree.tsx      # File tree visualization
 │   ├── FileViewer.tsx         # Read/Write file content viewer
 │   ├── GrepResults.tsx        # Search results viewer
+│   ├── Header.tsx             # App header component
 │   ├── PermissionModal.tsx    # Tool permission approval
 │   ├── SessionTodoPanel.tsx   # Task list side panel
-│   ├── StatusBar.tsx          # Bottom status bar
-│   └── ToolCall.tsx           # Tool call wrapper component
+│   ├── StatusBar.tsx          # Bottom status bar with context usage
+│   ├── StreamdownConfig.tsx   # Markdown renderer config
+│   ├── TodoList.tsx           # Todo item rendering
+│   ├── ToolCall.tsx           # Tool call wrapper component
+│   └── TreeView.tsx           # Reusable tree component
 ├── hooks/
 │   └── useOpencode.ts         # Main OpenCode hook with SSE
 ├── integrations/
+│   ├── tanstack-query/        # TanStack Query setup
 │   └── trpc/                  # tRPC setup and router
 ├── lib/
-│   └── opencode.server.ts     # Server-side OpenCode client
+│   ├── opencode.server.ts     # Server-side OpenCode client
+│   └── utils.ts               # Utility functions
 ├── routes/
 │   ├── __root.tsx             # Root layout
+│   ├── api.trpc.$.tsx         # tRPC API handler
 │   ├── index.tsx              # Main chat page
-│   ├── settings.tsx           # Settings & provider auth
-│   └── index.css              # Chat styles
+│   └── settings.tsx           # Settings & provider auth
 └── types/
     └── opencode.ts            # TypeScript types
 ```
@@ -180,7 +198,7 @@ This project is open source and available under the [MIT License](LICENSE).
 
 - [OpenCode](https://opencode.ai) - The open-source AI coding assistant
 - [TanStack](https://tanstack.com) - For the amazing React tools
-- [Anthropic](https://anthropic.com) - For Claude and the Streamdown library
+- [Vercel](https://vercel.com) - For the Streamdown markdown library
 
 Special thanks to the **OpenCode team** for building such an amazing open-source AI coding assistant! Your work has made projects like this possible.
 

@@ -1,16 +1,25 @@
 import { z } from 'zod'
-import { opencode, getOpencodeUrl } from '@/lib/opencode.server'
+import { getOpencodeClient, getDefaultOpencodeUrl } from '@/lib/opencode.server'
 
 import { createTRPCRouter, publicProcedure } from './init'
 
 import type { TRPCRouterRecord } from '@trpc/server'
 
+// Helper to get client from context
+const getClient = (ctx: { opencodeUrl?: string }) => getOpencodeClient(ctx.opencodeUrl)
+
 // OpenCode router
 const opencodeRouter = {
+  // Get current OpenCode URL
+  getOpencodeUrl: publicProcedure.query(({ ctx }) => {
+    return { url: ctx.opencodeUrl || getDefaultOpencodeUrl() }
+  }),
+
   // Get connection status and config
-  getConfig: publicProcedure.query(async () => {
+  getConfig: publicProcedure.query(async ({ ctx }) => {
     try {
-      const res = await opencode.config.get()
+      const client = getClient(ctx)
+      const res = await client.config.get()
       return { connected: true, config: res.data }
     } catch (error) {
       console.error('[getConfig] Connection failed:', error)
@@ -19,9 +28,10 @@ const opencodeRouter = {
   }),
 
   // Get available models from all providers
-  getModels: publicProcedure.query(async () => {
+  getModels: publicProcedure.query(async ({ ctx }) => {
     try {
-      const res = await opencode.config.providers()
+      const client = getClient(ctx)
+      const res = await client.config.providers()
       const data = res.data
 
       // Try different possible structures
@@ -44,7 +54,6 @@ const opencodeRouter = {
 
       for (const provider of providers) {
         if (provider.models && typeof provider.models === 'object') {
-          // Models is an object with model IDs as keys, not an array
           const modelList = Object.values(provider.models) as any[]
           for (const model of modelList) {
             models.push({
@@ -66,9 +75,10 @@ const opencodeRouter = {
   }),
 
   // Get all sessions
-  getSessions: publicProcedure.query(async () => {
+  getSessions: publicProcedure.query(async ({ ctx }) => {
     try {
-      const res = await opencode.session.list()
+      const client = getClient(ctx)
+      const res = await client.session.list()
       const sessions = res.data
       if (!sessions || !Array.isArray(sessions)) return []
 
@@ -86,8 +96,9 @@ const opencodeRouter = {
   }),
 
   // Create a new session
-  createSession: publicProcedure.mutation(async () => {
-    const res = await opencode.session.create()
+  createSession: publicProcedure.mutation(async ({ ctx }) => {
+    const client = getClient(ctx)
+    const res = await client.session.create()
     if (!res.data) throw new Error('Failed to create session')
 
     return {
@@ -100,22 +111,23 @@ const opencodeRouter = {
   // Delete a session
   deleteSession: publicProcedure
     .input(z.object({ sessionId: z.string() }))
-    .mutation(async ({ input }) => {
-      await opencode.session.delete({ path: { id: input.sessionId } })
+    .mutation(async ({ ctx, input }) => {
+      const client = getClient(ctx)
+      await client.session.delete({ path: { id: input.sessionId } })
       return { success: true }
     }),
 
-  // Get messages for a session (returns full parts for rich rendering)
+  // Get messages for a session
   getMessages: publicProcedure
     .input(z.object({ sessionId: z.string() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
       try {
-        const res = await opencode.session.messages({ path: { id: input.sessionId } })
+        const client = getClient(ctx)
+        const res = await client.session.messages({ path: { id: input.sessionId } })
         const messagesData = res.data
         if (!messagesData || !Array.isArray(messagesData)) return []
 
         return messagesData.map((m: any) => {
-          // Extract text content for simple display
           let textContent = ''
           if (m.parts && Array.isArray(m.parts)) {
             for (const part of m.parts) {
@@ -130,7 +142,6 @@ const opencodeRouter = {
             role: (m.info?.role || m.role) as 'user' | 'assistant',
             content: textContent,
             createdAt: m.info?.time?.created || m.createdAt,
-            // Full message data for advanced rendering
             info: m.info,
             parts: m.parts || [],
           }
@@ -153,14 +164,10 @@ const opencodeRouter = {
         }),
       })
     )
-    .mutation(async ({ input }) => {
-      console.log('[tRPC] sendMessage:', {
-        sessionId: input.sessionId,
-        text: input.text.substring(0, 50),
-        model: input.model,
-      })
+    .mutation(async ({ ctx, input }) => {
+      const client = getClient(ctx)
       try {
-        const res = await opencode.session.prompt({
+        const res = await client.session.prompt({
           path: { id: input.sessionId },
           body: {
             model: {
@@ -170,7 +177,6 @@ const opencodeRouter = {
             parts: [{ type: 'text', text: input.text }],
           },
         })
-        console.log('[tRPC] sendMessage response:', res)
         return { success: true }
       } catch (err) {
         console.error('[tRPC] sendMessage error:', err)
@@ -181,23 +187,26 @@ const opencodeRouter = {
   // Abort current generation
   abortGeneration: publicProcedure
     .input(z.object({ sessionId: z.string() }))
-    .mutation(async ({ input }) => {
-      await opencode.session.abort({ path: { id: input.sessionId } })
+    .mutation(async ({ ctx, input }) => {
+      const client = getClient(ctx)
+      await client.session.abort({ path: { id: input.sessionId } })
       return { success: true }
     }),
 
   // Get OpenCode URL for client-side SSE
-  getEventUrl: publicProcedure.query(() => {
-    return { url: `${getOpencodeUrl()}/event` }
+  getEventUrl: publicProcedure.query(({ ctx }) => {
+    const url = ctx.opencodeUrl || getDefaultOpencodeUrl()
+    return { url: `${url}/event` }
   }),
 
-  // Export raw session data for debugging
+  // Export raw session data
   exportSession: publicProcedure
     .input(z.object({ sessionId: z.string() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
       try {
-        const sessionRes = await opencode.session.get({ path: { id: input.sessionId } })
-        const messagesRes = await opencode.session.messages({ path: { id: input.sessionId } })
+        const client = getClient(ctx)
+        const sessionRes = await client.session.get({ path: { id: input.sessionId } })
+        const messagesRes = await client.session.messages({ path: { id: input.sessionId } })
 
         return {
           session: sessionRes.data,
@@ -213,9 +222,10 @@ const opencodeRouter = {
   // Get full session details
   getSession: publicProcedure
     .input(z.object({ sessionId: z.string() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
       try {
-        const res = await opencode.session.get({ path: { id: input.sessionId } })
+        const client = getClient(ctx)
+        const res = await client.session.get({ path: { id: input.sessionId } })
         return res.data
       } catch (error) {
         console.error('[getSession] Failed:', error)
@@ -226,8 +236,9 @@ const opencodeRouter = {
   // Update session title
   updateSession: publicProcedure
     .input(z.object({ sessionId: z.string(), title: z.string() }))
-    .mutation(async ({ input }) => {
-      const res = await opencode.session.update({
+    .mutation(async ({ ctx, input }) => {
+      const client = getClient(ctx)
+      const res = await client.session.update({
         path: { id: input.sessionId },
         body: { title: input.title },
       })
@@ -237,9 +248,10 @@ const opencodeRouter = {
   // Get child sessions
   getChildSessions: publicProcedure
     .input(z.object({ sessionId: z.string() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
       try {
-        const res = await opencode.session.children({ path: { id: input.sessionId } })
+        const client = getClient(ctx)
+        const res = await client.session.children({ path: { id: input.sessionId } })
         return res.data || []
       } catch (error) {
         console.error('[getChildSessions] Failed:', error)
@@ -250,9 +262,10 @@ const opencodeRouter = {
   // Get session todo list
   getSessionTodos: publicProcedure
     .input(z.object({ sessionId: z.string() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
       try {
-        const res = await opencode.session.todo({ path: { id: input.sessionId } })
+        const client = getClient(ctx)
+        const res = await client.session.todo({ path: { id: input.sessionId } })
         return res.data || []
       } catch (error) {
         console.error('[getSessionTodos] Failed:', error)
@@ -263,9 +276,10 @@ const opencodeRouter = {
   // Get session diff
   getSessionDiff: publicProcedure
     .input(z.object({ sessionId: z.string(), messageId: z.string().optional() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
       try {
-        const res = await opencode.session.diff({
+        const client = getClient(ctx)
+        const res = await client.session.diff({
           path: { id: input.sessionId },
           query: input.messageId ? { messageID: input.messageId } : undefined,
         })
@@ -279,8 +293,9 @@ const opencodeRouter = {
   // Fork session
   forkSession: publicProcedure
     .input(z.object({ sessionId: z.string(), messageId: z.string().optional() }))
-    .mutation(async ({ input }) => {
-      const res = await opencode.session.fork({
+    .mutation(async ({ ctx, input }) => {
+      const client = getClient(ctx)
+      const res = await client.session.fork({
         path: { id: input.sessionId },
         body: input.messageId ? { messageID: input.messageId } : undefined,
       })
@@ -290,16 +305,18 @@ const opencodeRouter = {
   // Share session
   shareSession: publicProcedure
     .input(z.object({ sessionId: z.string() }))
-    .mutation(async ({ input }) => {
-      const res = await opencode.session.share({ path: { id: input.sessionId } })
+    .mutation(async ({ ctx, input }) => {
+      const client = getClient(ctx)
+      const res = await client.session.share({ path: { id: input.sessionId } })
       return res.data
     }),
 
   // Unshare session
   unshareSession: publicProcedure
     .input(z.object({ sessionId: z.string() }))
-    .mutation(async ({ input }) => {
-      const res = await opencode.session.unshare({ path: { id: input.sessionId } })
+    .mutation(async ({ ctx, input }) => {
+      const client = getClient(ctx)
+      const res = await client.session.unshare({ path: { id: input.sessionId } })
       return res.data
     }),
 
@@ -310,8 +327,9 @@ const opencodeRouter = {
       providerId: z.string(),
       modelId: z.string(),
     }))
-    .mutation(async ({ input }) => {
-      const res = await opencode.session.summarize({
+    .mutation(async ({ ctx, input }) => {
+      const client = getClient(ctx)
+      const res = await client.session.summarize({
         path: { id: input.sessionId },
         body: { providerID: input.providerId, modelID: input.modelId },
       })
@@ -325,8 +343,9 @@ const opencodeRouter = {
       messageId: z.string(),
       partId: z.string().optional(),
     }))
-    .mutation(async ({ input }) => {
-      const res = await opencode.session.revert({
+    .mutation(async ({ ctx, input }) => {
+      const client = getClient(ctx)
+      const res = await client.session.revert({
         path: { id: input.sessionId },
         body: {
           messageID: input.messageId,
@@ -336,11 +355,12 @@ const opencodeRouter = {
       return res.data
     }),
 
-  // Unrevert (restore) all reverted messages
+  // Unrevert all reverted messages
   unrevertSession: publicProcedure
     .input(z.object({ sessionId: z.string() }))
-    .mutation(async ({ input }) => {
-      const res = await opencode.session.unrevert({ path: { id: input.sessionId } })
+    .mutation(async ({ ctx, input }) => {
+      const client = getClient(ctx)
+      const res = await client.session.unrevert({ path: { id: input.sessionId } })
       return res.data
     }),
 
@@ -351,18 +371,20 @@ const opencodeRouter = {
       permissionId: z.string(),
       response: z.enum(['once', 'always', 'reject']),
     }))
-    .mutation(async ({ input }) => {
-      const res = await opencode.postSessionIdPermissionsPermissionId({
+    .mutation(async ({ ctx, input }) => {
+      const client = getClient(ctx)
+      const res = await client.postSessionIdPermissionsPermissionId({
         path: { id: input.sessionId, permissionID: input.permissionId },
         body: { response: input.response },
       })
       return res.data
     }),
 
-  // Get session status (all sessions)
-  getSessionStatus: publicProcedure.query(async () => {
+  // Get session status
+  getSessionStatus: publicProcedure.query(async ({ ctx }) => {
     try {
-      const res = await opencode.session.status()
+      const client = getClient(ctx)
+      const res = await client.session.status()
       return res.data || {}
     } catch (error) {
       console.error('[getSessionStatus] Failed:', error)
@@ -371,9 +393,10 @@ const opencodeRouter = {
   }),
 
   // Get VCS info
-  getVcsInfo: publicProcedure.query(async () => {
+  getVcsInfo: publicProcedure.query(async ({ ctx }) => {
     try {
-      const res = await opencode.vcs.get()
+      const client = getClient(ctx)
+      const res = await client.vcs.get()
       return res.data
     } catch (error) {
       console.error('[getVcsInfo] Failed:', error)
@@ -382,9 +405,10 @@ const opencodeRouter = {
   }),
 
   // Get path info
-  getPathInfo: publicProcedure.query(async () => {
+  getPathInfo: publicProcedure.query(async ({ ctx }) => {
     try {
-      const res = await opencode.path.get()
+      const client = getClient(ctx)
+      const res = await client.path.get()
       return res.data
     } catch (error) {
       console.error('[getPathInfo] Failed:', error)
@@ -392,10 +416,11 @@ const opencodeRouter = {
     }
   }),
 
-  // Get all providers with connection status
-  getProviders: publicProcedure.query(async () => {
+  // Get all providers
+  getProviders: publicProcedure.query(async ({ ctx }) => {
     try {
-      const res = await opencode.provider.list()
+      const client = getClient(ctx)
+      const res = await client.provider.list()
       return res.data
     } catch (error) {
       console.error('[getProviders] Failed:', error)
@@ -404,9 +429,10 @@ const opencodeRouter = {
   }),
 
   // Get provider auth methods
-  getProviderAuth: publicProcedure.query(async () => {
+  getProviderAuth: publicProcedure.query(async ({ ctx }) => {
     try {
-      const res = await opencode.provider.auth()
+      const client = getClient(ctx)
+      const res = await client.provider.auth()
       return res.data || {}
     } catch (error) {
       console.error('[getProviderAuth] Failed:', error)
@@ -417,8 +443,9 @@ const opencodeRouter = {
   // Start OAuth authorization
   startOAuth: publicProcedure
     .input(z.object({ providerId: z.string(), methodIndex: z.number() }))
-    .mutation(async ({ input }) => {
-      const res = await opencode.provider.oauth.authorize({
+    .mutation(async ({ ctx, input }) => {
+      const client = getClient(ctx)
+      const res = await client.provider.oauth.authorize({
         path: { id: input.providerId },
         body: { method: input.methodIndex },
       })
@@ -432,8 +459,9 @@ const opencodeRouter = {
       methodIndex: z.number(),
       code: z.string().optional(),
     }))
-    .mutation(async ({ input }) => {
-      const res = await opencode.provider.oauth.callback({
+    .mutation(async ({ ctx, input }) => {
+      const client = getClient(ctx)
+      const res = await client.provider.oauth.callback({
         path: { id: input.providerId },
         body: { method: input.methodIndex, code: input.code },
       })
@@ -446,8 +474,9 @@ const opencodeRouter = {
       providerId: z.string(),
       apiKey: z.string(),
     }))
-    .mutation(async ({ input }) => {
-      const res = await opencode.auth.set({
+    .mutation(async ({ ctx, input }) => {
+      const client = getClient(ctx)
+      const res = await client.auth.set({
         path: { id: input.providerId },
         body: { type: 'api', key: input.apiKey },
       })
@@ -455,9 +484,10 @@ const opencodeRouter = {
     }),
 
   // Get available commands
-  getCommands: publicProcedure.query(async () => {
+  getCommands: publicProcedure.query(async ({ ctx }) => {
     try {
-      const res = await opencode.command.list()
+      const client = getClient(ctx)
+      const res = await client.command.list()
       return res.data || []
     } catch (error) {
       console.error('[getCommands] Failed:', error)
@@ -466,9 +496,10 @@ const opencodeRouter = {
   }),
 
   // Get agents
-  getAgents: publicProcedure.query(async () => {
+  getAgents: publicProcedure.query(async ({ ctx }) => {
     try {
-      const res = await opencode.app.agents()
+      const client = getClient(ctx)
+      const res = await client.app.agents()
       return res.data || []
     } catch (error) {
       console.error('[getAgents] Failed:', error)
@@ -477,9 +508,10 @@ const opencodeRouter = {
   }),
 
   // Get MCP status
-  getMcpStatus: publicProcedure.query(async () => {
+  getMcpStatus: publicProcedure.query(async ({ ctx }) => {
     try {
-      const res = await opencode.mcp.status()
+      const client = getClient(ctx)
+      const res = await client.mcp.status()
       return res.data || {}
     } catch (error) {
       console.error('[getMcpStatus] Failed:', error)
@@ -488,9 +520,10 @@ const opencodeRouter = {
   }),
 
   // Get current project
-  getCurrentProject: publicProcedure.query(async () => {
+  getCurrentProject: publicProcedure.query(async ({ ctx }) => {
     try {
-      const res = await opencode.project.current()
+      const client = getClient(ctx)
+      const res = await client.project.current()
       return res.data
     } catch (error) {
       console.error('[getCurrentProject] Failed:', error)
@@ -498,15 +531,15 @@ const opencodeRouter = {
     }
   }),
 
-  // Get session context usage - based on last assistant message tokens
+  // Get session context usage
   getSessionContext: publicProcedure
     .input(z.object({ sessionId: z.string() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
       try {
-        const res = await opencode.session.messages({ path: { id: input.sessionId } })
+        const client = getClient(ctx)
+        const res = await client.session.messages({ path: { id: input.sessionId } })
         const messages = res.data || []
 
-        // Find the last assistant message with tokens (this reflects current context)
         let lastAssistantTokens: {
           input: number
           output: number
@@ -531,7 +564,6 @@ const opencodeRouter = {
           }
         }
 
-        // Context usage = input + cache.read + output (as per OpenCode source)
         const contextUsed =
           (lastAssistantTokens.input || 0) +
           (lastAssistantTokens.cache?.read || 0) +

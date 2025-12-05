@@ -7,6 +7,22 @@ import type { TRPCRouter } from '@/integrations/trpc/router'
 
 import { TRPCProvider } from '@/integrations/trpc/react'
 
+const OPENCODE_URL_KEY = 'opencode-url'
+
+export function getStoredOpencodeUrl(): string | null {
+  if (typeof window === 'undefined') return null
+  return localStorage.getItem(OPENCODE_URL_KEY)
+}
+
+export function setStoredOpencodeUrl(url: string | null) {
+  if (typeof window === 'undefined') return
+  if (url) {
+    localStorage.setItem(OPENCODE_URL_KEY, url)
+  } else {
+    localStorage.removeItem(OPENCODE_URL_KEY)
+  }
+}
+
 function getUrl() {
   const base = (() => {
     if (typeof window !== 'undefined') return ''
@@ -20,6 +36,13 @@ export const trpcClient = createTRPCClient<TRPCRouter>({
     httpBatchStreamLink({
       transformer: superjson,
       url: getUrl(),
+      headers: () => {
+        const customUrl = getStoredOpencodeUrl()
+        if (customUrl) {
+          return { 'x-opencode-url': customUrl }
+        }
+        return {}
+      },
     }),
   ],
 })

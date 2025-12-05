@@ -1,7 +1,11 @@
 import { initTRPC } from '@trpc/server'
 import superjson from 'superjson'
 
-const t = initTRPC.create({
+export interface TRPCContext {
+  opencodeUrl?: string
+}
+
+const t = initTRPC.context<TRPCContext>().create({
   transformer: superjson,
 })
 
