@@ -180,6 +180,8 @@ This project is open source and available under the [MIT License](LICENSE).
 - [TanStack](https://tanstack.com) - For the amazing React tools
 - [Anthropic](https://anthropic.com) - For Claude and the Streamdown library
 
+Special thanks to the **OpenCode team** for building such an amazing open-source AI coding assistant! Your work has made projects like this possible.
+
 ## Links
 
 - [OpenCode Documentation](https://opencode.ai/docs/)
