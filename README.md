@@ -8,6 +8,8 @@ A modern, open-source web interface for [OpenCode](https://opencode.ai) - the op
 
 OpenCode ChatUI provides a beautiful, feature-rich web interface to interact with your locally running OpenCode server. It offers rich rendering of AI responses including tool calls, file diffs, search results, and more.
 
+![OpenCode ChatUI Demo](opencode-chatui.gif)
+
 ## Features
 
 ### Core Features
