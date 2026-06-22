@@ -1,0 +1,15 @@
+services:
+  chatui:
+    build: .
+    image: opencode-chatui
+    ports:
+      - "3000:3000"
+    environment:
+      # Point this at your OpenCode server. When OpenCode runs on the Docker
+      # host, this host-gateway mapping lets the container reach it on Linux
+      # (it works out of the box on Docker Desktop). Alternatively, run with
+      # network_mode: host and use http://localhost:4096.
+      OPENCODE_URL: http://host.docker.internal:4096
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
