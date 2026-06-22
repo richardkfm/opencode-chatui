@@ -170,15 +170,20 @@ npm run serve
 
 ## Deployment
 
-### Cloudflare Workers
-
-This project includes Cloudflare Workers configuration:
+This project builds to a standalone Node.js server (via [Nitro](https://nitro.build/)), so it can run on any VPS or bare-metal server alongside your OpenCode server.
 
 ```bash
-npm run deploy
+npm run build
+npm run start   # node .output/server/index.mjs, listens on port 3000 by default
 ```
 
-See `wrangler.jsonc` for configuration.
+Set `PORT`/`HOST` to change the bind address, and keep the process alive with a process manager such as [pm2](https://pmgr.keymetrics.io/) or a systemd unit:
+
+```bash
+pm2 start .output/server/index.mjs --name opencode-chatui
+```
+
+Put a reverse proxy (nginx, Caddy) in front for TLS and your domain, proxying to the port the app listens on.
 
 ## Contributing
 
