@@ -170,6 +170,8 @@ npm run serve
 
 ## Deployment
 
+### Node.js
+
 This project builds to a standalone Node.js server (via [Nitro](https://nitro.build/)), so it can run on any VPS or bare-metal server alongside your OpenCode server.
 
 ```bash
@@ -184,6 +186,41 @@ pm2 start .output/server/index.mjs --name opencode-chatui
 ```
 
 Put a reverse proxy (nginx, Caddy) in front for TLS and your domain, proxying to the port the app listens on.
+
+### Docker
+
+A multi-stage `Dockerfile` is included. It builds the app and ships only the standalone server output on a clean Node image (no `node_modules` at runtime).
+
+```bash
+# Build the image
+docker build -t opencode-chatui .
+
+# Run it (point OPENCODE_URL at your OpenCode server)
+docker run -p 3000:3000 -e OPENCODE_URL=http://host.docker.internal:4096 opencode-chatui
+```
+
+The app listens on port `3000` inside the container (override with `-e PORT=...`).
+
+**Reaching OpenCode on the host:** when OpenCode runs on the Docker host, the container can't use `localhost` to reach it. On Linux, add a host-gateway mapping:
+
+```bash
+docker run -p 3000:3000 \
+  --add-host host.docker.internal:host-gateway \
+  -e OPENCODE_URL=http://host.docker.internal:4096 \
+  opencode-chatui
+```
+
+(On Docker Desktop, `host.docker.internal` resolves automatically. Alternatively, run with `--network host` and use `http://localhost:4096`.)
+
+#### Docker Compose
+
+A `docker-compose.yml` is included with the host-gateway mapping already configured:
+
+```bash
+docker compose up -d --build
+```
+
+Edit `OPENCODE_URL` in `docker-compose.yml` if your OpenCode server lives elsewhere.
 
 ## Contributing
 
